@@ -38,6 +38,7 @@ export const rooms = [
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const reservationIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function createMemoryStore() {
   return { reservations: [] };
@@ -164,6 +165,24 @@ export function createApp(store = createMemoryStore()) {
     store.reservations.push(reservation);
 
     return response.status(201).json({ reservation });
+  });
+
+  app.delete(["/api/reservations", "/api/reservations/:reservationId"], (request, response) => {
+    const { reservationId } = request.params;
+
+    if (!reservationIdPattern.test(reservationId ?? "")) {
+      return response.status(400).json({ error: "预约 ID 格式不合法" });
+    }
+
+    const index = store.reservations.findIndex(
+      (reservation) => reservation.id === reservationId
+    );
+    if (index === -1) {
+      return response.status(404).json({ error: "预约不存在或已取消" });
+    }
+
+    store.reservations.splice(index, 1);
+    return response.status(204).end();
   });
 
   app.use((error, _request, response, _next) => {
